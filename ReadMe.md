@@ -36,14 +36,15 @@ The project focuses on creating a production-grade architecture where each capab
 | Request, Task, and Result Models | ✅ Implemented |
 | Core Runtime | ✅ Implemented |
 | Context Interface | ✅ Implemented (in-memory) |
+| Provider-Neutral Intelligence Boundary | ✅ Implemented |
+| Local LLM Integration | ✅ Ollama with Qwen3 0.6B |
 | Execution Adapter | ✅ Implemented |
-| Tool Registry | ⬜ Planned |
+| Tool Registry | ✅ Implemented (discovery only) |
 | WHOIS Integration | ✅ Implemented |
 | Network Scanner | ✅ Implemented |
 | Planning Engine | ⬜ Planned |
 | Reasoning Engine | 🚧 Basic rule-based helpers |
 | Persistent Memory | ⬜ Planned |
-| Local LLM Integration | ⬜ Planned |
 | Computer Vision | ⬜ Planned |
 | Voice Assistant | ⬜ Planned |
 | Hardware Platform | ⬜ Planned |
@@ -60,21 +61,30 @@ The project focuses on creating a production-grade architecture where each capab
                           │
                           ▼
                     CoreRuntime
-                    /    |     \
-                   ▼     ▼      ▼
-             TaskManager Context  Execution adapter
-                                  (parser + legacy controller)
-                                          │
-                                          ▼
-                                   scanner / WHOIS
-                    CoreRuntime ◄── ExecutionResult
                          │
                          ▼
-                    CLI response
+                 IntelligenceEngine
+                         │
+                         ▼
+                  OllamaProvider
+                         │
+                         ▼
+                  Qwen3 0.6B
+                         │
+                         ▼
+             validated structured result
+                  /           \
+        response/clarify     tool proposal
+              │                  │
+              ▼                  ▼
+          CLI output       capability unavailable
 ```
 
 The runtime and task registry are synchronous and process-local. Planning, event
-delivery, a tool registry, and persistent memory are not implemented yet.
+delivery, tool dispatch and authorization, and persistent memory are not
+implemented yet. The default CLI uses Ollama for interpretation. The legacy
+command adapter and scanner/WHOIS functions remain available for compatibility,
+but model proposals are not routed through that legacy executor.
 
 ---
 
@@ -104,6 +114,93 @@ Responsible for task lifecycle management and execution flow.
 
 ---
 
+## Intelligence Layer
+
+`ModelProvider` is a synchronous, provider-neutral contract for text generation,
+structured generation, and health checks. `OllamaProvider` implements it using
+Ollama's native `/api/chat` endpoint with non-streaming generation, structured
+JSON schemas, and `think: false`. Implementations accept shared `ModelMessage`
+and `ModelProviderConfig` types and return a `ModelResponse`. Provider failures
+use standardized intelligence exceptions.
+
+`IntelligenceEngine` accepts a validated `RequestModel` and optional,
+caller-selected JSON conversation context. It uses a structured model
+classification step, then generates conversational text or requests a
+category-specific structured result. Pydantic validates every structured
+classification, clarification, and action proposal. Results explicitly
+distinguish:
+
+- `ConversationResponse` for conversational replies.
+- `ToolRequestResponse` containing a validated `ActionProposal`.
+- `ClarificationResponse` when information is missing.
+
+An `ActionProposal` identifies a capability, JSON arguments, an explanation,
+a requested permission level, and optional execution metadata. It is only a
+proposal: the requested permission is not authorization. The intelligence
+engine does not call tools, access the filesystem, run shell commands, perform
+network operations, or make policy decisions. A separate execution and policy
+boundary must resolve a proposed tool against the registry, validate its
+tool-specific input model, authorize it, and execute it. Unknown or unregistered
+tools must never be dispatched.
+
+`MockProvider` is a scripted provider for unit tests and local development. It
+can return valid or malformed responses and standardized timeout/unavailable
+errors. It is not wired as a default or production provider.
+
+### Ollama setup and running EDITH
+
+Install Ollama for Windows and pull the configured model:
+
+```powershell
+ollama pull qwen3:0.6b
+```
+
+Ollama usually runs as a background service on Windows. If it is not already
+running, start it in a separate terminal:
+
+```powershell
+ollama serve
+```
+
+Configure `.env` at the repository root with these values. If `.env` already
+exists, edit or merge the settings rather than overwriting it:
+
+```dotenv
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen3:0.6b
+OLLAMA_TIMEOUT=60
+```
+
+Verify that Ollama reports the model:
+
+```powershell
+Invoke-RestMethod http://localhost:11434/api/tags
+```
+
+Then launch EDITH from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+At startup EDITH checks Ollama availability and model installation. If either is
+unavailable, it prints a warning and remains open; requests report the provider
+error instead of silently falling back to `MockProvider`.
+
+The CLI uses `CoreRuntime.interpret(...)` for normal input. It can answer
+conversational questions, ask for clarification, or return validated tool
+proposals. There is not yet a secure capability executor or authorization
+policy connected to these proposals, so the CLI explicitly reports the
+capability as unavailable and performs no action. The existing scanner, WHOIS,
+and `LegacyCommandAdapter` code remain available through the legacy runtime
+execution path, but are not automatically dispatched from model proposals.
+Qwen3 0.6B is a small model and may produce imperfect interpretations or
+answers; EDITH validates structured output but does not claim that model
+interpretation is infallible.
+
+---
+
 ## Planner
 
 Planning and task decomposition are future work; the current runtime creates one
@@ -127,8 +224,9 @@ future work.
 
 ## Execution Adapter
 
-Bridges the runtime to the existing command parser and controller. A centralized
-tool registry and permission layer are future work.
+Bridges the runtime to the existing command parser and controller. The
+capability registry is currently discovery-only; permission checks and registry
+dispatch are future work.
 
 ---
 
@@ -147,6 +245,7 @@ standardized results. It does not contain command-specific business logic.
 - In-memory Context Interface
 - Configuration Management
 - Legacy Execution Adapter
+- Ollama / Qwen3 0.6B Intelligence
 - WHOIS Lookup
 - Network Scanner
 - CLI Interface
@@ -183,6 +282,7 @@ tools/
 - Pydantic Settings
 - python-dotenv
 - python-whois
+- Ollama (external local service)
 
 ### Planned
 
@@ -213,7 +313,8 @@ tools/
 - ✅ Synchronous core runtime and task lifecycle
 - ✅ In-memory context interface
 - ✅ Legacy command execution adapter
-- ⬜ Tool registry and permission layer
+- ✅ Capability registry (discovery only)
+- ⬜ Secure tool executor and permission policy
 
 ---
 
@@ -227,7 +328,7 @@ tools/
 
 ## Phase 4 - AI Expansion
 
-- ⬜ Local LLM Support
+- ✅ Local LLM Support (Ollama / Qwen3 0.6B)
 - ⬜ Multi-Agent Collaboration
 - ⬜ Persistent Memory
 - ⬜ Autonomous Planning

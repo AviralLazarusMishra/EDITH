@@ -1,5 +1,7 @@
 from functools import lru_cache
+from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +17,11 @@ class Settings(BaseSettings):
     debug: bool = False
 
     log_level: str = "INFO"
+
+    llm_provider: Literal["ollama"] = "ollama"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:0.6b"
+    ollama_timeout: float = Field(default=60.0, gt=0, allow_inf_nan=False)
 
     model_config = SettingsConfigDict(
         env_file=".env",

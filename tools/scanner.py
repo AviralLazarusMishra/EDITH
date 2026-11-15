@@ -130,5 +130,3 @@ def run_scan(target):
     scan_data = scan_ports(target)
     analysis = analyze_ports(scan_data)
     return format_report(analysis)
-
-print("RUN_SCAN EXECUTED")

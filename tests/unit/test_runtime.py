@@ -205,7 +205,7 @@ def test_cli_submits_requests_to_runtime(monkeypatch, capsys):
     assert "EDITH OFFLINE" in output
 
 
-def test_cli_default_runtime_preserves_shared_command_context(monkeypatch, capsys):
+def test_cli_explicit_legacy_runtime_preserves_shared_command_context(monkeypatch, capsys):
     scan_data = {"target": "example.com", "open_ports": [80]}
     monkeypatch.setattr(controller, "scan_ports", lambda target: scan_data)
     inputs = iter(["scan example.com", "what should I do", "quit"])
@@ -216,7 +216,8 @@ def test_cli_default_runtime_preserves_shared_command_context(monkeypatch, capsy
 
     from main import main
 
-    main()
+    context = get_default_context()
+    main(runtime=CoreRuntime(LegacyCommandAdapter(context), context))
 
     output = capsys.readouterr().out
     assert "[TARGET] example.com" in output

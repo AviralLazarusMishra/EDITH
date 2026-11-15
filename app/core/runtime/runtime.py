@@ -2,11 +2,16 @@ from collections.abc import Mapping
 from time import perf_counter
 from typing import Any, Protocol
 
+from pydantic import JsonValue
+
 from app.core.models.execution_result import ExecutionResult
 from app.core.models.memory.context import ContextStore
 from app.core.models.request import RequestModel
 from app.core.models.task import ErrorInfo, TaskStatus
 from app.core.runtime.task_manager import TaskManager
+from app.engines.intelligence.engine import IntelligenceEngine
+from app.engines.intelligence.errors import IntelligenceUnavailableError
+from app.engines.intelligence.models import IntelligenceResult
 
 
 class ExecutionEngine(Protocol):
@@ -19,10 +24,29 @@ class CoreRuntime:
         execution_engine: ExecutionEngine,
         context: ContextStore,
         task_manager: TaskManager | None = None,
+        *,
+        intelligence_engine: IntelligenceEngine | None = None,
     ) -> None:
         self.context = context
         self.task_manager = TaskManager() if task_manager is None else task_manager
         self.execution_engine = execution_engine
+        self.intelligence_engine = intelligence_engine
+
+    def interpret(
+        self,
+        request: RequestModel | Mapping[str, Any],
+        *,
+        conversation_context: Mapping[str, JsonValue] | None = None,
+    ) -> IntelligenceResult:
+        """Interpret a request when an engine is explicitly configured; never executes proposals."""
+        validated_request = (
+            request if isinstance(request, RequestModel) else RequestModel.model_validate(request)
+        )
+        if self.intelligence_engine is None:
+            raise IntelligenceUnavailableError(
+                "No intelligence engine is configured for this runtime"
+            )
+        return self.intelligence_engine.interpret(validated_request, conversation_context)
 
     def execute(self, request: RequestModel | Mapping[str, Any]) -> ExecutionResult:
         validated_request = (
