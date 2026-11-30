@@ -1,0 +1,63 @@
+PIE810 Call `startswith` once with a `tuple`
+  --> app\core\models\reasoning\reasoning.py:65:8
+   |
+64 | def get_context(target):
+65 |     if target.startswith("127.") or target.startswith("192.168") or target.startswith("localhost"):
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+66 |         return "local"
+67 |     return "public"
+   |
+help: Merge into a single `startswith` call
+
+PIE810 Call `startswith` once with a `tuple`
+  --> tools\scanner.py:69:16
+   |
+68 |     # ≡ƒöÑ CONTEXT AWARE OVERRIDE (PUT IT HERE)
+69 |     is_local = target.startswith("127.") or target.startswith("192.168")
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+70 |
+71 |     if is_local:
+   |
+help: Merge into a single `startswith` call
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tools\whois.py:1:1
+  |
+1 | import whois
+  | ^^^^^^^^^^^^
+2 |
+3 | def run_whois(target):
+  |
+help: Organize imports
+  |
+2 |
+3 +
+4 | def run_whois(target):
+  |
+
+BLE001 Do not catch blind exception: `Exception`
+ --> tools\whois.py:7:12
+  |
+5 |         data = whois.whois(target)
+6 |         return str(data)
+7 |     except Exception as e:
+  |            ^^^^^^^^^
+8 |         return f"[WHOIS ERROR] {str(e)}"
+  |
+
+RUF010 [*] Use explicit conversion flag
+ --> tools\whois.py:8:33
+  |
+6 |         return str(data)
+7 |     except Exception as e:
+8 |         return f"[WHOIS ERROR] {str(e)}"
+  |                                 ^^^^^^
+help: Replace with conversion flag
+  |
+7 |     except Exception as e:
+  -         return f"[WHOIS ERROR] {str(e)}"
+8 +         return f"[WHOIS ERROR] {e!s}"
+  |
+
+Found 5 errors.
+[*] 2 fixable with the `--fix` option (2 hidden fixes can be enabled with the `--unsafe-fixes` option).
