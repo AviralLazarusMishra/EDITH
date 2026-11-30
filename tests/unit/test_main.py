@@ -7,6 +7,7 @@ from app.engines.intelligence import IntelligenceEngine, OllamaProvider
 from app.engines.intelligence.errors import ProviderUnavailableError
 from app.engines.intelligence.mock_provider import MockProvider
 from app.infrastructure.config.settings import Settings
+from tools.capabilities import register_default_capabilities
 
 
 def _mock_runtime(responses, *, available=True):
@@ -16,6 +17,7 @@ def _mock_runtime(responses, *, available=True):
         context=context,
         intelligence_engine=IntelligenceEngine(
             MockProvider(responses, available=available),
+            tool_registry=register_default_capabilities(),
         ),
     )
 
@@ -71,6 +73,11 @@ def test_default_runtime_uses_ollama_and_not_a_mock_fallback(monkeypatch):
 
     assert runtime.intelligence_engine is not None
     assert isinstance(runtime.intelligence_engine._provider, OllamaProvider)
+    discovered_ids = {
+        metadata.tool_id
+        for metadata in runtime.intelligence_engine.tool_registry.discover(active=True)
+    }
+    assert discovered_ids == {"edith.network:port-scan", "edith.domain:whois"}
 
 
 def test_cli_routes_conversation_and_tool_proposal_through_intelligence(

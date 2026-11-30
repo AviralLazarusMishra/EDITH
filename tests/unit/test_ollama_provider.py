@@ -24,6 +24,7 @@ from app.engines.intelligence import (
     ollama_provider,
 )
 from app.engines.intelligence.ollama_provider import OllamaProvider, OllamaProviderConfig
+from tools.capabilities import register_default_capabilities
 
 
 class FakeHTTPResponse:
@@ -50,11 +51,16 @@ def _install_response(monkeypatch, response: object, requests: list | None = Non
     monkeypatch.setattr(ollama_provider, "urlopen", fake_urlopen)
 
 
-def _install_responses(monkeypatch, responses: list[object]) -> None:
+def _install_responses(
+    monkeypatch,
+    responses: list[object],
+    requests: list | None = None,
+) -> None:
     remaining = iter(responses)
+    recorded_requests = [] if requests is None else requests
 
     def fake_urlopen(request, *, timeout):
-        del request, timeout
+        recorded_requests.append((request, timeout))
         return FakeHTTPResponse(next(remaining))
 
     monkeypatch.setattr(ollama_provider, "urlopen", fake_urlopen)
@@ -181,11 +187,48 @@ def test_intelligence_engine_validates_each_ollama_result_kind(
             _ollama_chat_response(content),
         ],
     )
-    engine = IntelligenceEngine(OllamaProvider())
+    engine = IntelligenceEngine(
+        OllamaProvider(),
+        tool_registry=register_default_capabilities(),
+    )
 
     result = engine.interpret(RequestModel(user_input="What should I do?", source="test"))
 
     assert isinstance(result, expected_type)
+
+
+def test_context_with_history_is_passed_to_ollama_chat_payload(monkeypatch):
+    captured_requests: list = []
+    _install_responses(
+        monkeypatch,
+        [
+            _ollama_chat_response('{"kind":"conversation"}'),
+            _ollama_chat_response("Its main limitation is inspecting encrypted payloads."),
+        ],
+        requests=captured_requests,
+    )
+    engine = IntelligenceEngine(OllamaProvider(), max_history_messages=4)
+
+    result = engine.interpret(
+        RequestModel(user_input="What are its limitations?", source="test"),
+        {
+            "history": [
+                {"role": "user", "content": "Explain what a firewall does."},
+                {"role": "assistant", "content": "A firewall filters network traffic."},
+            ]
+        },
+    )
+
+    assert isinstance(result, ConversationResponse)
+    assert len(captured_requests) == 2
+    for request, _ in captured_requests:
+        payload = json.loads(request.data.decode("utf-8"))
+        roles_and_contents = [(m["role"], m["content"]) for m in payload["messages"]]
+        assert roles_and_contents[1:] == [
+            ("user", "Explain what a firewall does."),
+            ("assistant", "A firewall filters network traffic."),
+            ("user", "What are its limitations?"),
+        ]
 
 
 def test_intelligence_engine_rejects_malformed_and_missing_structured_fields(monkeypatch):

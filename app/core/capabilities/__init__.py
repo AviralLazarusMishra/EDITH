@@ -1,3 +1,16 @@
+from app.core.capabilities.authorization import (
+    AuthorizationDecision,
+    AuthorizationError,
+    AuthorizationPolicy,
+    AuthorizationPolicyConfig,
+    AuthorizationResult,
+    ConfirmationManager,
+    ConfirmationReceipt,
+    PendingConfirmation,
+    compute_proposal_fingerprint,
+    is_explicit_approval,
+    is_explicit_rejection,
+)
 from app.core.capabilities.contracts import (
     CapabilityError,
     CapabilityErrorCode,
@@ -5,6 +18,11 @@ from app.core.capabilities.contracts import (
     ToolContext,
     ToolMetadata,
     ToolResult,
+)
+from app.core.capabilities.executor import (
+    CapabilityExecutionResult,
+    CapabilityExecutionStatus,
+    ToolExecutor,
 )
 from app.core.capabilities.registry import (
     DuplicateToolError,
@@ -16,16 +34,30 @@ from app.core.capabilities.registry import (
 )
 
 __all__ = [
+    "AuthorizationDecision",
+    "AuthorizationError",
+    "AuthorizationPolicy",
+    "AuthorizationPolicyConfig",
+    "AuthorizationResult",
     "CapabilityError",
     "CapabilityErrorCode",
+    "CapabilityExecutionResult",
+    "CapabilityExecutionStatus",
     "CapabilityTool",
+    "ConfirmationManager",
+    "ConfirmationReceipt",
     "DuplicateToolError",
     "InvalidToolIdentifierError",
     "InvalidToolImplementationError",
+    "PendingConfirmation",
     "ToolContext",
+    "ToolExecutor",
     "ToolMetadata",
     "ToolNotFoundError",
     "ToolRegistry",
     "ToolRegistryError",
     "ToolResult",
+    "compute_proposal_fingerprint",
+    "is_explicit_approval",
+    "is_explicit_rejection",
 ]

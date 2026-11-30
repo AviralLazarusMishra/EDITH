@@ -1,5 +1,6 @@
 import socket
-from concurrent.futures import ThreadPoolExecutor# ---------------- TOOL LAYER ---------------- #
+from concurrent.futures import ThreadPoolExecutor  # ---------------- TOOL LAYER ---------------- #
+
 
 def scan_port(target, port, timeout):
     try:
@@ -7,7 +8,7 @@ def scan_port(target, port, timeout):
             s.settimeout(timeout)
             if s.connect_ex((target, port)) == 0:
                 return port
-    except:
+    except OSError:
         return None
 
 
@@ -15,10 +16,14 @@ def scan_ports(target, ports=None, timeout=0.2):
     if ports is None:
         ports = range(1, 1025)
 
+    port_list = list(ports)
+    if not port_list:
+        return {"target": target, "open_ports": []}
+
     open_ports = []
 
-    with ThreadPoolExecutor(max_workers=100) as executor:
-        results = executor.map(lambda p: scan_port(target, p, timeout), ports)
+    with ThreadPoolExecutor(max_workers=min(32, len(port_list))) as executor:
+        results = executor.map(lambda p: scan_port(target, p, timeout), port_list)
 
     for result in results:
         if result:
